@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QueryPad — API Testing Studio</title>
+    <meta name="description" content="A powerful web-based API testing tool. Send HTTP requests, inspect responses, generate code snippets, and organize collections.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #0d1017; --surface: #131720; --surface-2: #1a1f2e; --surface-3: #222839;
+            --border: rgba(255,255,255,0.06); --border-hover: rgba(255,255,255,0.12);
+            --text: #e2e4e9; --text-muted: #6b7084; --text-dim: #3d4255;
+            --accent: #3b82f6; --accent-soft: rgba(59,130,246,0.1);
+            --green: #22c55e; --green-soft: rgba(34,197,94,0.1); --green-text: #4ade80;
+            --amber: #f59e0b; --amber-soft: rgba(245,158,11,0.1); --amber-text: #fbbf24;
+            --rose: #ef4444; --rose-soft: rgba(239,68,68,0.1); --rose-text: #fb7185;
+            --purple: #a855f7; --purple-soft: rgba(168,85,247,0.1);
+            --cyan: #06b6d4; --cyan-soft: rgba(6,182,212,0.1); --cyan-text: #22d3ee;
+            --orange: #f97316; --orange-soft: rgba(249,115,22,0.1);
+            --radius: 8px; --mono: 'JetBrains Mono', monospace;
+        }
+        html, body { height: 100%; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+        ::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
+
+        /* METHOD BADGE COLORS */
+        .method-get { color: var(--green-text); background: var(--green-soft); }
+        .method-post { color: var(--amber-text); background: var(--amber-soft); }
+        .method-put { color: var(--cyan-text); background: var(--cyan-soft); }
+        .method-patch { color: #c084fc; background: var(--purple-soft); }
+        .method-delete { color: var(--rose-text); background: var(--rose-soft); }
+        .method-head { color: #94a3b8; background: rgba(148,163,184,0.1); }
+        .method-options { color: #fb923c; background: var(--orange-soft); }
+
+        /* ─── TOPBAR ─── */
+        .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; height: 48px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+        .topbar-left { display: flex; align-items: center; gap: 12px; }
+        .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 0.95rem; }
+        .logo svg { width: 24px; height: 24px; }
+        .topbar-right { display: flex; align-items: center; gap: 8px; }
+        .top-btn { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); font-size: 0.72rem; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+        .top-btn:hover { border-color: var(--border-hover); color: var(--text); }
+
+        /* ─── LAYOUT ─── */
+        .main-layout { display: flex; flex: 1; overflow: hidden; }
+
+        /* ─── SIDEBAR ─── */
+        .sidebar { width: 260px; min-width: 260px; border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; overflow: hidden; }
+        .sidebar-header { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+        .sidebar-header h3 { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+        .sidebar-actions { display: flex; gap: 4px; }
+        .sidebar-btn { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); cursor: pointer; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; }
+        .sidebar-btn:hover { background: var(--surface-2); color: var(--text); }
+        .sidebar-search { padding: 8px 14px; border-bottom: 1px solid var(--border); }
+        .sidebar-search input { width: 100%; padding: 7px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.78rem; font-family: inherit; outline: none; }
+        .sidebar-search input:focus { border-color: var(--accent); }
+        .sidebar-list { flex: 1; overflow-y: auto; padding: 6px; }
+        .collection-group { margin-bottom: 8px; }
+        .collection-header { display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 0.72rem; font-weight: 700; color: var(--text-muted); cursor: pointer; border-radius: 6px; }
+        .collection-header:hover { background: var(--surface-2); }
+        .collection-header .arrow { transition: transform 0.15s; font-size: 0.6rem; }
+        .collection-header.collapsed .arrow { transform: rotate(-90deg); }
+        .request-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 24px; border-radius: 6px; cursor: pointer; transition: all 0.1s; }
+        .request-item:hover { background: var(--surface-2); }
+        .request-item.active { background: var(--accent-soft); }
+        .request-item .method-badge { font-size: 0.6rem; font-weight: 800; padding: 2px 6px; border-radius: 3px; font-family: var(--mono); min-width: 36px; text-align: center; }
+        .request-item .req-name { font-size: 0.78rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+        .request-item .req-delete { opacity: 0; width: 20px; height: 20px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 0.7rem; border-radius: 4px; }
+        .request-item:hover .req-delete { opacity: 1; }
+        .request-item .req-delete:hover { color: var(--rose-text); background: var(--rose-soft); }
+
+        /* ─── CONTENT AREA ─── */
+        .content-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* URL BAR */
+        .url-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+        .method-select {
+            padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+            color: var(--green-text); font-size: 0.8rem; font-weight: 800; font-family: var(--mono); cursor: pointer; outline: none; min-width: 100px;
+        }
+        .method-select option { background: var(--surface); color: var(--text); }
+        .url-input {
+            flex: 1; padding: 8px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+            color: var(--text); font-size: 0.85rem; font-family: var(--mono); outline: none; transition: border-color 0.15s;
+        }
+        .url-input:focus { border-color: var(--accent); }
+        .send-btn {
+            padding: 8px 24px; background: var(--accent); border: none; border-radius: 6px;
+            color: white; font-size: 0.82rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.15s;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .send-btn:hover { background: #2563eb; }
+        .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .send-btn.loading { animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+        /* TABS */
+        .tabs-bar { display: flex; gap: 0; border-bottom: 1px solid var(--border); background: var(--surface); padding: 0 16px; }
+        .tab-btn { padding: 10px 16px; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; background: none; border-top: none; border-left: none; border-right: none; font-family: inherit; position: relative; }
+        .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+        .tab-btn .badge { font-size: 0.6rem; background: var(--surface-3); padding: 1px 5px; border-radius: 3px; margin-left: 4px; font-weight: 700; }
+
+        /* REQUEST PANELS */
+        .request-panels { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .panel-content { flex: 1; overflow-y: auto; padding: 16px; display: none; }
+        .panel-content.active { display: block; }
+
+        /* Key-Value Editor */
+        .kv-editor { width: 100%; }
+        .kv-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+        .kv-row input { flex: 1; padding: 7px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; color: var(--text); font-size: 0.78rem; font-family: var(--mono); outline: none; }
+        .kv-row input:focus { border-color: var(--accent); }
+        .kv-row .kv-toggle { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+        .kv-row .kv-del { width: 24px; height: 24px; border: none; background: transparent; color: var(--text-dim); cursor: pointer; font-size: 0.7rem; border-radius: 4px; }
+        .kv-row .kv-del:hover { color: var(--rose-text); background: var(--rose-soft); }
+        .kv-header { display: flex; gap: 6px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); font-size: 0.65rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; }
+        .kv-header span:nth-child(1) { width: 16px; }
+        .kv-header span:nth-child(2), .kv-header span:nth-child(3) { flex: 1; }
+        .kv-header span:nth-child(4) { width: 24px; }
+        .add-kv-btn { display: flex; align-items: center; gap: 4px; padding: 6px 12px; background: transparent; border: 1px dashed var(--border); border-radius: 6px; color: var(--text-muted); font-size: 0.75rem; cursor: pointer; margin-top: 6px; font-family: inherit; }
+        .add-kv-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+        /* Body Editor */
+        .body-type-bar { display: flex; gap: 4px; margin-bottom: 12px; background: var(--surface-2); border-radius: 6px; padding: 3px; width: fit-content; }
+        .body-type-btn { padding: 5px 12px; border-radius: 4px; border: none; background: transparent; color: var(--text-muted); font-size: 0.72rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+        .body-type-btn.active { background: var(--accent); color: white; }
+        .body-editor {
+            width: 100%; min-height: 200px; padding: 14px; background: var(--bg); border: 1px solid var(--border);
+            border-radius: 8px; color: var(--text); font-family: var(--mono); font-size: 0.8rem; line-height: 1.7;
+            resize: vertical; outline: none; tab-size: 2;
+        }
+        .body-editor:focus { border-color: var(--accent); }
+
+        /* ─── RESPONSE AREA ─── */
+        .response-area { border-top: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+        .response-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+        .response-meta { display: flex; align-items: center; gap: 12px; }
+        .response-meta .status-badge { font-size: 0.75rem; font-weight: 800; padding: 3px 10px; border-radius: 4px; font-family: var(--mono); }
+        .status-2xx { color: var(--green-text); background: var(--green-soft); }
+        .status-3xx { color: var(--amber-text); background: var(--amber-soft); }
+        .status-4xx { color: var(--rose-text); background: var(--rose-soft); }
+        .status-5xx { color: var(--rose-text); background: var(--rose-soft); }
+        .response-meta span { font-size: 0.72rem; color: var(--text-muted); font-family: var(--mono); }
+        .response-tabs { display: flex; gap: 0; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+        .response-body { flex: 1; overflow-y: auto; padding: 16px; }
+        .response-code {
+            background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+            padding: 16px; font-family: var(--mono); font-size: 0.78rem; line-height: 1.7;
+            white-space: pre-wrap; word-break: break-word; color: var(--text-muted); overflow-y: auto;
+        }
+        .response-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; color: var(--text-dim); gap: 8px; }
+        .response-empty .icon { font-size: 2rem; opacity: 0.3; }
+
+        /* JSON Syntax Highlighting */
+        .json-key { color: var(--cyan-text); }
+        .json-str { color: var(--green-text); }
+        .json-num { color: var(--amber-text); }
+        .json-bool { color: var(--rose-text); }
+        .json-null { color: var(--purple); }
+
+        /* Code Gen Modal */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 200; display: none; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: 640px; max-width: 90vw; max-height: 80vh; display: flex; flex-direction: column; }
+        .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+        .modal-header h3 { font-size: 0.95rem; font-weight: 700; }
+        .modal-close { width: 28px; height: 28px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 1.1rem; border-radius: 6px; }
+        .modal-close:hover { background: var(--surface-2); }
+        .modal-body { flex: 1; overflow-y: auto; padding: 16px; }
+        .modal-footer { padding: 10px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
+        .lang-tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+        .lang-tab { padding: 5px 12px; border-radius: 5px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font-size: 0.72rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+        .lang-tab.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+        /* Resize handle */
+        .resize-handle { height: 4px; background: var(--border); cursor: row-resize; position: relative; }
+        .resize-handle:hover { background: var(--accent); }
+
+        /* ─── FOOTER ─── */
+        .app-footer { height: 28px; border-top: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; flex-shrink: 0; }
+        .app-footer span { font-size: 0.68rem; color: var(--text-dim); }
+        .app-footer a { font-size: 0.68rem; color: var(--text-muted); text-decoration: none; }
+        .app-footer a:hover { color: var(--accent); }
+    </style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+    <div class="topbar-left">
+        <div class="logo">
+            <svg viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="6" fill="#3b82f6"/><path d="M6 8h12M6 12h8M6 16h10" stroke="white" stroke-width="1.8" stroke-linecap="round"/><circle cx="18" cy="14" r="3" stroke="white" stroke-width="1.5" fill="none"/></svg>
+            QueryPad
+        </div>
+    </div>
+    <div class="topbar-right">
+        <button class="top-btn" onclick="importCollection()">↓ Import</button>
+        <button class="top-btn" onclick="exportCollection()">↑ Export</button>
+        <button class="top-btn" onclick="showCodeGenModal()">{ } Code</button>
+    </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="main-layout">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h3>Collections</h3>
+            <div class="sidebar-actions">
+                <button class="sidebar-btn" onclick="addCollection()" title="New Collection">📁</button>
+                <button class="sidebar-btn" onclick="addRequest()" title="New Request">+</button>
+            </div>
+        </div>
+        <div class="sidebar-search">
+            <input type="text" placeholder="Search requests..." oninput="filterRequests(this.value)">
+        </div>
+        <div class="sidebar-list" id="sidebarList"></div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content-area">
+        <!-- URL Bar -->
+        <div class="url-bar">
+            <select class="method-select" id="methodSelect" onchange="updateMethodColor()">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+                <option value="DELETE">DELETE</option>
+                <option value="HEAD">HEAD</option>
+                <option value="OPTIONS">OPTIONS</option>
+            </select>
+            <input type="text" class="url-input" id="urlInput" placeholder="Enter URL or paste cURL command..." value="https://jsonplaceholder.typicode.com/posts">
+            <button class="send-btn" id="sendBtn" onclick="sendRequest()">▶ Send</button>
+        </div>
+
+        <!-- Request Tabs -->
+        <div class="tabs-bar">
+            <button class="tab-btn active" data-tab="params" onclick="switchTab('params', this)">Params <span class="badge" id="paramCount">0</span></button>
+            <button class="tab-btn" data-tab="headers" onclick="switchTab('headers', this)">Headers <span class="badge" id="headerCount">0</span></button>
+            <button class="tab-btn" data-tab="body" onclick="switchTab('body', this)">Body</button>
+            <button class="tab-btn" data-tab="auth" onclick="switchTab('auth', this)">Auth</button>
+        </div>
+
+        <div class="request-panels" style="flex:1;display:flex;flex-direction:column;">
+            <!-- Params -->
+            <div class="panel-content active" id="panel-params">
+                <div class="kv-header"><span></span><span>Key</span><span>Value</span><span></span></div>
+                <div id="paramsEditor"></div>
+                <button class="add-kv-btn" onclick="addKVRow('params')">+ Add Parameter</button>
+            </div>
+            <!-- Headers -->
+            <div class="panel-content" id="panel-headers">
+                <div class="kv-header"><span></span><span>Key</span><span>Value</span><span></span></div>
+                <div id="headersEditor"></div>
+                <button class="add-kv-btn" onclick="addKVRow('headers')">+ Add Header</button>
+            </div>
+            <!-- Body -->
+            <div class="panel-content" id="panel-body">
+                <div class="body-type-bar">
+                    <button class="body-type-btn active" onclick="switchBodyType('json', this)">JSON</button>
+                    <button class="body-type-btn" onclick="switchBodyType('text', this)">Text</button>
+                    <button class="body-type-btn" onclick="switchBodyType('xml', this)">XML</button>
+                    <button class="body-type-btn" onclick="switchBodyType('form', this)">Form Data</button>
+                </div>
+                <textarea class="body-editor" id="bodyEditor" placeholder='{\n  "title": "Hello World",\n  "body": "This is a test",\n  "userId": 1\n}'></textarea>
+            </div>
+            <!-- Auth -->
+            <div class="panel-content" id="panel-auth">
+                <div style="margin-bottom:12px;">
+                    <label style="font-size:0.72rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px;">Auth Type</label>
+                    <select class="method-select" id="authType" style="color:var(--text);min-width:200px;" onchange="updateAuthUI()">
+                        <option value="none">No Auth</option>
+                        <option value="bearer">Bearer Token</option>
+                        <option value="basic">Basic Auth</option>
+                        <option value="apikey">API Key</option>
+                    </select>
+                </div>
+                <div id="authFields"></div>
+            </div>
+
+            <!-- RESIZE HANDLE -->
+            <div class="resize-handle" id="resizeHandle"></div>
+
+            <!-- RESPONSE -->
+            <div class="response-area" id="responseArea" style="height:45%;">
+                <div class="response-header">
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;">Response</span>
+                    <div class="response-meta" id="responseMeta" style="display:none;">
+                        <span class="status-badge" id="statusBadge">200 OK</span>
+                        <span id="responseTime">0ms</span>
+                        <span id="responseSize">0 B</span>
+                    </div>
+                </div>
+                <div class="response-tabs" id="responseTabs" style="display:none;">
+                    <button class="tab-btn active" onclick="switchResponseTab('body',this)">Body</button>
+                    <button class="tab-btn" onclick="switchResponseTab('headers',this)">Headers</button>
+                </div>
+                <div class="response-body" id="responseBody">
+                    <div class="response-empty">
+                        <span class="icon">⚡</span>
+                        <span>Click Send to make a request</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Code Generation Modal -->
+<div class="modal-overlay" id="codeGenModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Generate Code</h3>
+            <button class="modal-close" onclick="hideCodeGenModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="lang-tabs">
+                <button class="lang-tab active" onclick="switchCodeLang('curl',this)">cURL</button>
+                <button class="lang-tab" onclick="switchCodeLang('fetch',this)">JavaScript</button>
+                <button class="lang-tab" onclick="switchCodeLang('python',this)">Python</button>
+                <button class="lang-tab" onclick="switchCodeLang('php',this)">PHP</button>
+                <button class="lang-tab" onclick="switchCodeLang('go',this)">Go</button>
+                <button class="lang-tab" onclick="switchCodeLang('ruby',this)">Ruby</button>
+            </div>
+            <div class="response-code" id="codeGenOutput"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="top-btn" onclick="copyCodeGen()">📋 Copy</button>
+        </div>
+    </div>
+</div>
+
+<!-- FOOTER -->
+<div class="app-footer">
+    <span id="reqCount">0 requests saved</span>
+    <a href="https://dev2production.tech" target="_blank">Built by Dev2Production</a>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// QueryPad — Complete API Testing Engine
+// ═══════════════════════════════════════════
+
+let collections = [
+    {
+        id: 'c1', name: 'Sample Collection', open: true,
+        requests: [
+            { id: 'r1', name: 'Get Posts', method: 'GET', url: 'https://jsonplaceholder.typicode.com/posts', params: [], headers: [{ enabled: true, key: 'Content-Type', value: 'application/json' }], body: '', bodyType: 'json', authType: 'none', authData: {} },
+            { id: 'r2', name: 'Create Post', method: 'POST', url: 'https://jsonplaceholder.typicode.com/posts', params: [], headers: [{ enabled: true, key: 'Content-Type', value: 'application/json' }], body: '{\n  "title": "Hello World",\n  "body": "This is a test post",\n  "userId": 1\n}', bodyType: 'json', authType: 'none', authData: {} },
+            { id: 'r3', name: 'Get Single Post', method: 'GET', url: 'https://jsonplaceholder.typicode.com/posts/1', params: [], headers: [], body: '', bodyType: 'json', authType: 'none', authData: {} },
+            { id: 'r4', name: 'Delete Post', method: 'DELETE', url: 'https://jsonplaceholder.typicode.com/posts/1', params: [], headers: [], body: '', bodyType: 'json', authType: 'none', authData: {} },
+        ]
+    }
+];
+
+let activeRequestId = 'r1';
+let responseData = null;
+let responseHeaders = null;
+let currentCodeLang = 'curl';
+
+function generateId() { return 'id_' + Math.random().toString(36).substr(2, 8); }
+
+// ─── Sidebar Rendering ───
+function renderSidebar() {
+    const list = document.getElementById('sidebarList');
+    let html = '';
+    collections.forEach(c => {
+        html += `<div class="collection-group">
+            <div class="collection-header ${c.open ? '' : 'collapsed'}" onclick="toggleCollection('${c.id}')">
+                <span class="arrow">▾</span> 📁 ${c.name}
+            </div>`;
+        if (c.open) {
+            c.requests.forEach(r => {
+                html += `<div class="request-item ${r.id === activeRequestId ? 'active' : ''}" onclick="loadRequest('${r.id}')">
+                    <span class="method-badge method-${r.method.toLowerCase()}">${r.method}</span>
+                    <span class="req-name">${escHTML(r.name)}</span>
+                    <button class="req-delete" onclick="event.stopPropagation();deleteRequest('${c.id}','${r.id}')" title="Delete">✕</button>
+                </div>`;
+            });
+        }
+        html += '</div>';
+    });
+    list.innerHTML = html;
+    document.getElementById('reqCount').textContent = collections.reduce((n,c) => n + c.requests.length, 0) + ' requests saved';
+}
+
+function escHTML(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function toggleCollection(id) {
+    const c = collections.find(x => x.id === id);
+    if (c) { c.open = !c.open; renderSidebar(); }
+}
+
+function addCollection() {
+    const name = prompt('Collection name:', 'New Collection');
+    if (!name) return;
+    collections.push({ id: generateId(), name, open: true, requests: [] });
+    renderSidebar(); saveToStorage();
+}
+
+function addRequest() {
+    const coll = collections[0] || (collections[0] = { id: generateId(), name: 'Default', open: true, requests: [] });
+    const req = { id: generateId(), name: 'New Request', method: 'GET', url: '', params: [], headers: [{ enabled: true, key: 'Content-Type', value: 'application/json' }], body: '', bodyType: 'json', authType: 'none', authData: {} };
+    coll.requests.push(req);
+    activeRequestId = req.id;
+    loadRequest(req.id);
+    renderSidebar(); saveToStorage();
+}
+
+function deleteRequest(collId, reqId) {
+    const c = collections.find(x => x.id === collId);
+    if (c) { c.requests = c.requests.filter(r => r.id !== reqId); }
+    if (activeRequestId === reqId) activeRequestId = null;
+    renderSidebar(); saveToStorage();
+}
+
+function filterRequests(query) {
+    const q = query.toLowerCase();
+    document.querySelectorAll('.request-item').forEach(el => {
+        el.style.display = el.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
+    });
+}
+
+// ─── Load / Save Request ───
+function getActiveRequest() {
+    for (const c of collections) {
+        const r = c.requests.find(x => x.id === activeRequestId);
+        if (r) return r;
+    }
+    return null;
+}
+
+function loadRequest(id) {
+    saveCurrentRequest();
+    activeRequestId = id;
+    const r = getActiveRequest();
+    if (!r) return;
+    document.getElementById('methodSelect').value = r.method;
+    document.getElementById('urlInput').value = r.url;
+    document.getElementById('bodyEditor').value = r.body || '';
+    document.getElementById('authType').value = r.authType || 'none';
+    updateMethodColor();
+    renderKVEditor('params', r.params || []);
+    renderKVEditor('headers', r.headers || []);
+    updateAuthUI();
+    renderSidebar();
+}
+
+function saveCurrentRequest() {
+    const r = getActiveRequest();
+    if (!r) return;
+    r.method = document.getElementById('methodSelect').value;
+    r.url = document.getElementById('urlInput').value;
+    r.body = document.getElementById('bodyEditor').value;
+    r.params = collectKVData('params');
+    r.headers = collectKVData('headers');
+    r.authType = document.getElementById('authType').value;
+    saveToStorage();
+}
+
+function saveToStorage() {
+    try { localStorage.setItem('querypad_collections', JSON.stringify(collections)); } catch(e) {}
+}
+
+function loadFromStorage() {
+    try {
+        const data = localStorage.getItem('querypad_collections');
+        if (data) { collections = JSON.parse(data); }
+    } catch(e) {}
+}
+
+// ─── Key-Value Editors ───
+function renderKVEditor(type, data) {
+    const container = document.getElementById(type + 'Editor');
+    container.innerHTML = data.map((kv, i) => `
+        <div class="kv-row">
+            <input type="checkbox" class="kv-toggle" ${kv.enabled !== false ? 'checked' : ''} data-type="${type}" data-index="${i}">
+            <input type="text" placeholder="Key" value="${escAttr(kv.key || '')}" data-type="${type}" data-index="${i}" data-field="key">
+            <input type="text" placeholder="Value" value="${escAttr(kv.value || '')}" data-type="${type}" data-index="${i}" data-field="value">
+            <button class="kv-del" onclick="removeKVRow('${type}', ${i})">✕</button>
+        </div>
+    `).join('');
+    updateBadgeCounts();
+}
+
+function escAttr(s) { return String(s).replace(/"/g, '&quot;'); }
+
+function addKVRow(type) {
+    const container = document.getElementById(type + 'Editor');
+    const i = container.children.length;
+    const row = document.createElement('div');
+    row.className = 'kv-row';
+    row.innerHTML = `
+        <input type="checkbox" class="kv-toggle" checked data-type="${type}" data-index="${i}">
+        <input type="text" placeholder="Key" data-type="${type}" data-index="${i}" data-field="key">
+        <input type="text" placeholder="Value" data-type="${type}" data-index="${i}" data-field="value">
+        <button class="kv-del" onclick="removeKVRow('${type}', ${i})">✕</button>
+    `;
+    container.appendChild(row);
+    updateBadgeCounts();
+}
+
+function removeKVRow(type, idx) {
+    const data = collectKVData(type);
+    data.splice(idx, 1);
+    renderKVEditor(type, data);
+}
+
+function collectKVData(type) {
+    const container = document.getElementById(type + 'Editor');
+    const rows = container.querySelectorAll('.kv-row');
+    return Array.from(rows).map(row => ({
+        enabled: row.querySelector('.kv-toggle').checked,
+        key: row.querySelectorAll('input[type="text"]')[0].value,
+        value: row.querySelectorAll('input[type="text"]')[1].value,
+    }));
+}
+
+function updateBadgeCounts() {
+    const params = document.getElementById('paramsEditor').querySelectorAll('.kv-row');
+    const headers = document.getElementById('headersEditor').querySelectorAll('.kv-row');
+    document.getElementById('paramCount').textContent = params.length;
+    document.getElementById('headerCount').textContent = headers.length;
+}
+
+// ─── Auth UI ───
+function updateAuthUI() {
+    const type = document.getElementById('authType').value;
+    const container = document.getElementById('authFields');
+    switch (type) {
+        case 'none': container.innerHTML = '<p style="color:var(--text-dim);font-size:0.82rem;">No authentication configured.</p>'; break;
+        case 'bearer': container.innerHTML = `<label style="font-size:0.72rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px;">Token</label>
+            <input type="text" class="url-input" id="authToken" placeholder="Enter bearer token..." style="font-size:0.8rem;">`;  break;
+        case 'basic': container.innerHTML = `
+            <label style="font-size:0.72rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px;">Username</label>
+            <input type="text" class="url-input" id="authUser" placeholder="Username" style="font-size:0.8rem;margin-bottom:10px;">
+            <label style="font-size:0.72rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px;">Password</label>
+            <input type="password" class="url-input" id="authPass" placeholder="Password" style="font-size:0.8rem;">`; break;
+        case 'apikey': container.innerHTML = `
+            <label style="font-size:0.72rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px;">Key Name</label>
+            <input type="text" class="url-input" id="authKeyName" placeholder="X-API-Key" style="font-size:0.8rem;margin-bottom:10px;">
+            <label style="font-size:0.72rem;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px;">Value</label>
+            <input type="text" class="url-input" id="authKeyValue" placeholder="Enter API key..." style="font-size:0.8rem;">`; break;
+    }
+}
+
+// ─── Tabs ───
+function switchTab(tab, btn) {
+    document.querySelectorAll('.tabs-bar .tab-btn').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.panel-content').forEach(p => p.classList.remove('active'));
+    document.getElementById('panel-' + tab).classList.add('active');
+}
+
+function switchResponseTab(tab, btn) {
+    document.querySelectorAll('.response-tabs .tab-btn').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    renderResponseContent(tab);
+}
+
+function switchBodyType(type, btn) {
+    document.querySelectorAll('.body-type-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+// ─── Send Request ───
+async function sendRequest() {
+    const method = document.getElementById('methodSelect').value;
+    const rawUrl = document.getElementById('urlInput').value.trim();
+    if (!rawUrl) { alert('Please enter a URL'); return; }
+
+    // Build URL with params
+    const params = collectKVData('params').filter(p => p.enabled && p.key);
+    let url;
+    try {
+        url = new URL(rawUrl);
+        params.forEach(p => url.searchParams.append(p.key, p.value));
+    } catch {
+        alert('Invalid URL'); return;
+    }
+
+    // Build headers
+    const headers = {};
+    collectKVData('headers').filter(h => h.enabled && h.key).forEach(h => { headers[h.key] = h.value; });
+
+    // Auth
+    const authType = document.getElementById('authType').value;
+    if (authType === 'bearer') {
+        const token = document.getElementById('authToken')?.value;
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+    } else if (authType === 'basic') {
+        const user = document.getElementById('authUser')?.value || '';
+        const pass = document.getElementById('authPass')?.value || '';
+        headers['Authorization'] = 'Basic ' + btoa(user + ':' + pass);
+    } else if (authType === 'apikey') {
+        const keyName = document.getElementById('authKeyName')?.value;
+        const keyValue = document.getElementById('authKeyValue')?.value;
+        if (keyName && keyValue) headers[keyName] = keyValue;
+    }
+
+    // Body
+    const body = ['GET', 'HEAD'].includes(method) ? undefined : document.getElementById('bodyEditor').value || undefined;
+
+    const btn = document.getElementById('sendBtn');
+    btn.disabled = true; btn.classList.add('loading'); btn.innerHTML = '⏳ Sending...';
+
+    const startTime = performance.now();
+    try {
+        const resp = await fetch(url.toString(), { method, headers, body });
+        const elapsed = Math.round(performance.now() - startTime);
+        const contentType = resp.headers.get('content-type') || '';
+        let respBody;
+        if (contentType.includes('json')) {
+            respBody = await resp.json();
+            responseData = JSON.stringify(respBody, null, 2);
+        } else {
+            responseData = await resp.text();
+        }
+
+        // Collect response headers
+        responseHeaders = {};
+        resp.headers.forEach((v, k) => { responseHeaders[k] = v; });
+
+        const size = new Blob([responseData]).size;
+        showResponse(resp.status, resp.statusText, elapsed, size);
+        saveCurrentRequest();
+    } catch (err) {
+        responseData = 'Error: ' + err.message;
+        responseHeaders = null;
+        showResponseError(err.message);
+    }
+    btn.disabled = false; btn.classList.remove('loading'); btn.innerHTML = '▶ Send';
+}
+
+function showResponse(status, statusText, time, size) {
+    document.getElementById('responseMeta').style.display = 'flex';
+    document.getElementById('responseTabs').style.display = 'flex';
+    const badge = document.getElementById('statusBadge');
+    badge.textContent = status + ' ' + statusText;
+    badge.className = 'status-badge ' + (status < 300 ? 'status-2xx' : status < 400 ? 'status-3xx' : status < 500 ? 'status-4xx' : 'status-5xx');
+    document.getElementById('responseTime').textContent = time + 'ms';
+    document.getElementById('responseSize').textContent = formatBytes(size);
+    renderResponseContent('body');
+}
+
+function showResponseError(msg) {
+    document.getElementById('responseMeta').style.display = 'none';
+    document.getElementById('responseTabs').style.display = 'none';
+    document.getElementById('responseBody').innerHTML = `<div class="response-code" style="color:var(--rose-text);">❌ Request Failed\n\n${escHTML(msg)}\n\nTip: Make sure the URL is correct and the server supports CORS.</div>`;
+}
+
+function renderResponseContent(tab) {
+    const body = document.getElementById('responseBody');
+    if (tab === 'body') {
+        body.innerHTML = `<div class="response-code">${highlightJSON(responseData || '')}</div>`;
+    } else if (tab === 'headers' && responseHeaders) {
+        const headerStr = Object.entries(responseHeaders).map(([k,v]) => `${k}: ${v}`).join('\n');
+        body.innerHTML = `<div class="response-code">${escHTML(headerStr)}</div>`;
+    }
+}
+
+function highlightJSON(str) {
+    try { JSON.parse(str); } catch { return escHTML(str); }
+    return escHTML(str)
+        .replace(/"([^"]+)":/g, '<span class="json-key">"$1"</span>:')
+        .replace(/: "([^"]*)"/g, ': <span class="json-str">"$1"</span>')
+        .replace(/: (\d+\.?\d*)/g, ': <span class="json-num">$1</span>')
+        .replace(/: (true|false)/g, ': <span class="json-bool">$1</span>')
+        .replace(/: (null)/g, ': <span class="json-null">$1</span>');
+}
+
+function formatBytes(b) { if (b < 1024) return b + ' B'; if (b < 1048576) return (b/1024).toFixed(1) + ' KB'; return (b/1048576).toFixed(1) + ' MB'; }
+
+function updateMethodColor() {
+    const sel = document.getElementById('methodSelect');
+    const method = sel.value.toLowerCase();
+    const colors = { get: '#4ade80', post: '#fbbf24', put: '#22d3ee', patch: '#c084fc', delete: '#fb7185', head: '#94a3b8', options: '#fb923c' };
+    sel.style.color = colors[method] || '#e2e4e9';
+}
+
+// ─── Code Generation ───
+function showCodeGenModal() { document.getElementById('codeGenModal').classList.add('show'); generateCode(); }
+function hideCodeGenModal() { document.getElementById('codeGenModal').classList.remove('show'); }
+
+function switchCodeLang(lang, btn) {
+    currentCodeLang = lang;
+    document.querySelectorAll('.lang-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    generateCode();
+}
+
+function generateCode() {
+    const method = document.getElementById('methodSelect').value;
+    const url = document.getElementById('urlInput').value;
+    const headers = collectKVData('headers').filter(h => h.enabled && h.key);
+    const body = document.getElementById('bodyEditor').value;
+    const hasBody = !['GET', 'HEAD'].includes(method) && body;
+    let code = '';
+
+    switch (currentCodeLang) {
+        case 'curl':
+            code = `curl -X ${method} '${url}'`;
+            headers.forEach(h => { code += ` \\\n  -H '${h.key}: ${h.value}'`; });
+            if (hasBody) code += ` \\\n  -d '${body.replace(/'/g, "\\'")}'`;
+            break;
+        case 'fetch':
+            code = `const response = await fetch('${url}', {\n  method: '${method}'`;
+            if (headers.length) { code += `,\n  headers: {\n${headers.map(h => `    '${h.key}': '${h.value}'`).join(',\n')}\n  }`; }
+            if (hasBody) { code += `,\n  body: JSON.stringify(${body})`; }
+            code += `\n});\n\nconst data = await response.json();\nconsole.log(data);`;
+            break;
+        case 'python':
+            code = `import requests\n\n`;
+            if (headers.length) { code += `headers = {\n${headers.map(h => `    "${h.key}": "${h.value}"`).join(',\n')}\n}\n\n`; }
+            if (hasBody) { code += `data = ${body}\n\n`; }
+            code += `response = requests.${method.toLowerCase()}(\n    "${url}"`;
+            if (headers.length) code += `,\n    headers=headers`;
+            if (hasBody) code += `,\n    json=data`;
+            code += `\n)\n\nprint(response.status_code)\nprint(response.json())`;
+            break;
+        case 'php':
+            code = `<?php\n$ch = curl_init();\ncurl_setopt($ch, CURLOPT_URL, "${url}");\ncurl_setopt($ch, CURLOPT_RETURNTRANSFER, true);\ncurl_setopt($ch, CURLOPT_CUSTOMREQUEST, "${method}");`;
+            if (headers.length) { code += `\ncurl_setopt($ch, CURLOPT_HTTPHEADER, [\n${headers.map(h => `    "${h.key}: ${h.value}"`).join(',\n')}\n]);`; }
+            if (hasBody) { code += `\ncurl_setopt($ch, CURLOPT_POSTFIELDS, '${body.replace(/'/g, "\\'")}');`; }
+            code += `\n$response = curl_exec($ch);\ncurl_close($ch);\necho $response;\n?>`;
+            break;
+        case 'go':
+            code = `package main\n\nimport (\n\t"fmt"\n\t"io"\n\t"net/http"`;
+            if (hasBody) code += `\n\t"strings"`;
+            code += `\n)\n\nfunc main() {\n`;
+            if (hasBody) { code += `\tbody := strings.NewReader(\`${body}\`)\n\treq, _ := http.NewRequest("${method}", "${url}", body)\n`; }
+            else { code += `\treq, _ := http.NewRequest("${method}", "${url}", nil)\n`; }
+            headers.forEach(h => { code += `\treq.Header.Set("${h.key}", "${h.value}")\n`; });
+            code += `\tresp, _ := http.DefaultClient.Do(req)\n\tdefer resp.Body.Close()\n\tdata, _ := io.ReadAll(resp.Body)\n\tfmt.Println(string(data))\n}`;
+            break;
+        case 'ruby':
+            code = `require 'net/http'\nrequire 'json'\n\nuri = URI("${url}")\nhttp = Net::HTTP.new(uri.host, uri.port)\nhttp.use_ssl = uri.scheme == "https"\n\nrequest = Net::HTTP::${method.charAt(0) + method.slice(1).toLowerCase()}.new(uri)`;
+            headers.forEach(h => { code += `\nrequest["${h.key}"] = "${h.value}"`; });
+            if (hasBody) { code += `\nrequest.body = '${body.replace(/'/g, "\\'")}'`; }
+            code += `\n\nresponse = http.request(request)\nputs response.code\nputs response.body`;
+            break;
+    }
+
+    document.getElementById('codeGenOutput').textContent = code;
+}
+
+function copyCodeGen() {
+    navigator.clipboard.writeText(document.getElementById('codeGenOutput').textContent).then(() => {
+        const btn = document.querySelector('.modal-footer .top-btn');
+        btn.textContent = '✅ Copied!'; setTimeout(() => btn.textContent = '📋 Copy', 2000);
+    });
+}
+
+// ─── Import / Export Collections ───
+function exportCollection() {
+    saveCurrentRequest();
+    const blob = new Blob([JSON.stringify(collections, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'querypad-collection.json';
+    a.click(); URL.revokeObjectURL(a.href);
+}
+
+function importCollection() {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = '.json';
+    input.onchange = async e => {
+        try {
+            const text = await e.target.files[0].text();
+            const data = JSON.parse(text);
+            if (Array.isArray(data)) { collections = data; renderSidebar(); saveToStorage(); }
+        } catch { alert('Invalid collection file'); }
+    };
+    input.click();
+}
+
+// ─── Resize Handle ───
+const resizeHandle = document.getElementById('resizeHandle');
+let isResizing = false;
+resizeHandle.addEventListener('mousedown', e => { isResizing = true; document.body.style.cursor = 'row-resize'; });
+document.addEventListener('mousemove', e => {
+    if (!isResizing) return;
+    const container = document.querySelector('.request-panels');
+    const rect = container.getBoundingClientRect();
+    const pct = ((rect.bottom - e.clientY) / rect.height * 100);
+    document.getElementById('responseArea').style.height = Math.min(80, Math.max(20, pct)) + '%';
+});
+document.addEventListener('mouseup', () => { isResizing = false; document.body.style.cursor = ''; });
+
+// ─── Keyboard Shortcuts ───
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') hideCodeGenModal();
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendRequest(); }
+});
+
+// ─── Init ───
+loadFromStorage();
+renderSidebar();
+loadRequest(activeRequestId);
+updateAuthUI();
+</script>
+</body>
+</html>
